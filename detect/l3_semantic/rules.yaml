@@ -1,0 +1,6 @@
+# L3 policy (hot-reloadable: edit while running, picked up on next tick)
+allowed_writers: ["10.0.0.11"]          # HMI only
+setpoint_rate_factor: 1.0               # multiplies register_map.max_rate
+forbid_setpoint_writes_in_modes: [3, 4] # backwash, maintenance
+alert_unmapped_reads: true
+alert_write_to_sensor: true

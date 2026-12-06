@@ -1,0 +1,10 @@
+{
+ "tier0_purity_vs_true_mode": 0.48598892147279243,
+ "n_train_windows": 5129,
+ "n_normal_windows": 6138,
+ "threshold": 0.5,
+ "cal_windows": 1194,
+ "cal_fpr_at_thr": 0.0,
+ "oof_pos_rate": 0.48227668624670855,
+ "seconds": 135.9102122783661
+}

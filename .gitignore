@@ -11,3 +11,6 @@ data/raw/
 *.json.key
 serviceAccount*.json
 kaggle.json
+data/cache/
+ledger_anchors.jsonl
+*.log

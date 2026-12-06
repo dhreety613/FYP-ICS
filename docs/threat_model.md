@@ -1,0 +1,3 @@
+# Threat model
+Attacker positions: (a) unknown host on the OT LAN (naive variants); (b) compromised HMI or on-path host that knows the victim's identity, trans-id sequence and polling phase (adaptive variants); (c) field-level sensor spoofing (FDI) and on-path response tampering (MITM). Out of scope: attacks on the detector host itself, encrypted/authenticated Modbus, physical access, firmware compromise of the PLC. Response actions are **simulated only** (playbook text; nothing is blocked).
+MITRE ATT&CK for ICS ids used: T0846, T0855, T0856, T0832, T0831, T0814, T0836, T0830, T0816 (mapping chosen by this project; verify against attack.mitre.org/matrices/ics before citing).
