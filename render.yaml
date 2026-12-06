@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ICS_FYP
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    branch: main
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: MODBUS_PORT
+        value: "5020"
+      - key: FIRESTORE_PROJECT
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase.json

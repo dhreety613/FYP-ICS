@@ -1,0 +1,10 @@
+-r requirements.txt
+torch
+onnx
+shap
+pytest
+hypothesis
+httpx
+kaggle
+pyarrow
+matplotlib
