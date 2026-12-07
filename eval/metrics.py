@@ -61,6 +61,7 @@ def summarise(per_seed: list[dict]) -> dict:
         out[f"episode_recall_{var}"] = float(np.mean([e["detected"] for e in es]))
     lat = [e["latency"] for s in per_seed for e in s["episodes"] if e["latency"] is not None]
     out["latency_mean_s"] = float(np.mean(lat)) if lat else None
+    out["latencies"] = [int(x) for x in lat]
     out["episode_recall"] = float(np.mean([e["detected"] for s in per_seed for e in s["episodes"]]))
     return out
 

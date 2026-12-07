@@ -61,7 +61,7 @@ class Incident:
                     confidence=round(self.confidence, 3), severity=self.severity.name, mitre_id=t, technique=name,
                     srcs=sorted(self.srcs), tags=sorted(self.tags), status=self.status, playbook=pb,
                     actions_done=self.actions_done, top_rules=[r for r, _ in self.rules.most_common(3)],
-                    summary=self.summary())
+                    layer_conf={str(k): round(v, 3) for k, v in self.layer_conf.items()}, summary=self.summary())
 
     def summary(self) -> str:
         t, (name, _) = self.technique

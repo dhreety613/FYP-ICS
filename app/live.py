@@ -20,7 +20,7 @@ class LiveRunner:
         self.clients: set = set()
         self.running = False; self.speed = 1.0; self.seed = int(os.getenv("SIM_SEED", "7"))
         self.engine = None; self.pipe = None; self.tcp = None; self.srv = None
-        self.buf: deque = deque(maxlen=400); self.layers16 = None; self.l7 = None
+        self.buf: deque = deque(maxlen=1000); self.layers16 = None; self.l7 = None
         self.layer_last = {i: -1e9 for i in range(1, 9)}; self.layer_count = {i: 0 for i in range(1, 9)}
         self.incidents: dict = {}; self.feed: deque = deque(maxlen=60)
         self.tasks: list = []; self.ledger_status = dict(ok=True, reason="intact", detail="", n=0)
@@ -55,23 +55,45 @@ class LiveRunner:
         self._backup = None
 
     async def _one_tick(self):
+        l6 = self.pipe.l16[5]
+        prev_pred = dict(l6.pred) if l6.pred else None
         rec = await self.engine.tick()
         out = self.pipe.process(rec)
+        self.buf.append(self.make_frame(rec, out, prev_pred))
+
+    def make_frame(self, rec, out, prev_pred=None) -> dict:
         for a in out["alerts"]:
             self.layer_last[a.layer] = rec.t; self.layer_count[a.layer] += 1
-        evs = []
+        evs = []; touched = {}
         for kind, inc in out["events"]:
-            d = inc.to_dict(); self.incidents[inc.id] = d
+            d = inc.to_dict(); self.incidents[inc.id] = d; touched[inc.id] = d
             if kind in ("opened", "closed"): evs.append(dict(kind=kind, **d)); self.feed.appendleft(dict(kind=kind, **d))
-            self.layer_last[8] = rec.t; 
+            self.layer_last[8] = rec.t
         l7 = self.l7.last if self.l7 and self.l7.last else None
+        by_src = {}
+        for a in out["alerts"]:
+            if a.src: by_src.setdefault(a.src, set()).add(a.layer)
+        txs = rec.txs
+        srcs = {}
+        fcs = {}
+        for tx in txs:
+            srcs[tx.src_ip] = srcs.get(tx.src_ip, 0) + 1; fcs[tx.fc] = fcs.get(tx.fc, 0) + 1
+        from sim.register_map import BY_ADDR
+        sample = [[round(tx.ts, 2), tx.src_ip, tx.fc, tx.register, BY_ADDR[tx.register].tag if tx.register in BY_ADDR else "-", tx.value_raw, tx.trans_id,
+                   sorted(by_src.get(tx.src_ip, [])), tx.exception, round(tx.resp_latency_ms, 1), tx.label] for tx in txs[:12]]
+        l6 = self.pipe.l16[5]
+        twin = {k: round(prev_pred[k], 2) for k in ("LIT101", "AIT201", "LIT301", "LIT601", "AIT202", "DPIT301")} if prev_pred else None
         frame = dict(t=rec.t, mode=rec.mode, obs={k: round(v, 3) for k, v in rec.observed.items()},
-                     act=rec.actuators, sp=rec.setpoints, ntx=len(rec.txs), attack=rec.label, variant=rec.variant,
-                     alerts=[a.to_dict() for a in out["alerts"]][:8], incidents=evs,
-                     layers={i: dict(alarm=rec.t - self.layer_last[i] < 10, count=self.layer_count[i]) for i in range(1, 9)})
+                     act=rec.actuators, sp=rec.setpoints, ntx=len(txs), attack=rec.label, variant=rec.variant, mitre=rec.mitre,
+                     alerts=[a.to_dict() for a in out["alerts"]][:8], inc=touched, al=[[a.layer, int(a.severity)] for a in out["alerts"]][:40], incidents=evs,
+                     layers={i: dict(alarm=rec.t - self.layer_last[i] < 10, count=self.layer_count[i]) for i in range(1, 9)},
+                     net=dict(src=srcs, fc=fcs, wr=sum(1 for t in txs if t.fc in (6, 16)), rd=sum(1 for t in txs if t.fc == 3),
+                              lat=round(float(np.mean([t.resp_latency_ms for t in txs])), 2) if txs else 0), tx=sample,
+                     twin=twin, cusum=round(max(max(l6.sp.values()), max(l6.sn.values())), 2), cusum_limit=round(l6.hh, 2))
         if l7 and l7["t"] == rec.t:
-            frame["l7"] = dict(prob=round(l7["prob"], 3), alarm=l7["alarm"], mode=l7["mode"], cls=l7["attack_class"], contrib={k: round(v, 2) for k, v in l7["contrib"].items()})
-        self.buf.append(frame)
+            frame["l7"] = dict(prob=round(l7["prob"], 3), alarm=l7["alarm"], mode=l7["mode"], cls=l7["attack_class"], contrib={k: round(v, 2) for k, v in l7["contrib"].items()},
+                               s_if=round(l7["s_if"], 3), s_ae=round(l7["s_ae"], 3), p_xgb=round(l7["p_xgb"], 3), shap=l7["shap"], recon=l7["recon"], thr=self.l7.scorer.cfg["thr"], classes=l7["classes"])
+        return frame
 
     async def _loop(self):
         while True:

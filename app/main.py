@@ -38,10 +38,34 @@ def info() -> dict:
 
 
 @app.get("/api/ledger")
-def ledger(limit: int = 30) -> dict:
+def ledger(limit: int = 14, start: int = -1, kind: str = "") -> dict:
     if not (LIVE and LIVE.engine): return dict(entries=[])
-    es = LIVE.ledger.entries[-limit:]
-    return dict(status=LIVE.ledger_status, entries=[dict(seq=e.seq, kind=e.kind, hash=e.hash[:16], prev=e.prev[:16], payload=e.payload) for e in es])
+    al = LIVE.ledger.entries
+    if kind: al = [e for e in al if e.kind.startswith(kind)]
+    es = al[-limit:] if start < 0 else al[start:start + limit]
+    return dict(status=LIVE.ledger_status, total=len(LIVE.ledger.entries), anchor=type(LIVE.ledger.anchor).__name__ if LIVE.ledger.anchor else "none",
+                entries=[dict(seq=e.seq, kind=e.kind, hash=e.hash[:16], prev=e.prev[:16], payload=e.payload, ts=e.ts) for e in es])
+
+
+@app.get("/api/eval")
+def eval_results() -> dict:
+    from pathlib import Path
+    d = Path(__file__).resolve().parents[1] / "eval" / "results"
+    return {n: json.loads((d / f"{n}.json").read_text()) for n in ("synthetic_eval", "batadal", "l7_training") if (d / f"{n}.json").exists()}
+
+
+@app.get("/api/assets")
+def assets() -> dict:
+    if not (LIVE and LIVE.layers16): return dict(assets=[])
+    inv = LIVE.layers16[0].inv
+    roles = {"10.0.0.10": "SCADA poller", "10.0.0.11": "HMI / operator", "10.0.0.12": "Historian"}
+    return dict(assets=[dict(ip=ip, macs=sorted(a["macs"]), ports=[a["lo"], a["hi"]], role=roles.get(ip, "?"), allowlisted=True) for ip, a in inv.items()] + [dict(ip="10.0.0.1", macs=["plc"], ports=[502, 502], role="PLC (server)", allowlisted=True)])
+
+
+@app.get("/api/rules")
+def rules() -> dict:
+    from pathlib import Path
+    return dict(yaml=(Path(__file__).resolve().parents[1] / "detect" / "l3_semantic" / "rules.yaml").read_text())
 
 
 @app.websocket("/ws")
@@ -59,4 +83,12 @@ async def ws(sock: WebSocket):
 
 _dist = Path(__file__).parent / "frontend" / "dist"
 if _dist.is_dir():
-    app.mount("/", StaticFiles(directory=_dist, html=True), name="ui")
+    app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def spa(path: str):
+        from fastapi.responses import FileResponse, JSONResponse
+        if path.startswith(("api/", "ws")): return JSONResponse({"detail": "not found"}, status_code=404)
+        f = (_dist / path).resolve()
+        if path and f.is_file() and _dist in f.parents: return FileResponse(f)
+        return FileResponse(_dist / "index.html")

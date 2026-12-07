@@ -14,3 +14,6 @@ kaggle.json
 data/cache/
 ledger_anchors.jsonl
 *.log
+
+# UI style reference (not committed)
+docs/ui/reference.jpg

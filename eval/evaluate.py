@@ -88,7 +88,7 @@ def main():
         d = summarise(per); d["fpr_normal_only_runs"] = [float(np.mean(fpn)), float(np.std(fpn))]
         res["configs"][name] = d
     # window-level AUCs for L7 (stack vs bases)
-    aucs = {}
+    aucs = {}; curves = {}
     for var in ("all", "naive", "adaptive"):
         ys, sc_ = [], {k: [] for k in ("prob", "s_if", "s_ae", "p_xgb")}
         for s, run in test:
@@ -100,6 +100,16 @@ def main():
                 ys.append(int(r["frac"] >= 0.5))
                 for k in sc_: sc_[k].append(r[k])
         aucs[var] = {k: dict(zip(("roc_auc", "pr_auc"), window_auc(ys, v))) for k, v in sc_.items()}
+        if var == "all":
+            from sklearn.metrics import roc_curve, precision_recall_curve
+            ys_a = np.array(ys)
+            for k, v in sc_.items():
+                f_, t_, _ = roc_curve(ys_a, v); p_, r_, _ = precision_recall_curve(ys_a, v)
+                ix = np.linspace(0, len(f_) - 1, min(80, len(f_))).astype(int); jx = np.linspace(0, len(p_) - 1, min(80, len(p_))).astype(int)
+                curves[k] = dict(fpr=f_[ix].round(4).tolist(), tpr=t_[ix].round(4).tolist(), precision=p_[jx].round(4).tolist(), recall=r_[jx].round(4).tolist())
+            pr = np.array(sc_["prob"]) >= cfg["thr"]
+            res["confusion_stack_window"] = dict(tp=int((pr & (ys_a == 1)).sum()), fp=int((pr & (ys_a == 0)).sum()), fn=int((~pr & (ys_a == 1)).sum()), tn=int((~pr & (ys_a == 0)).sum()))
+    res["curves"] = curves
     res["window_auc"] = aucs
     # tier-0 mode purity on test windows
     tm = np.array([r["true_mode"] for s in TW for r in TW[s]]); cm = np.array([r["mode"] for s in TW for r in TW[s]])

@@ -51,6 +51,7 @@ class StackedScorer:
     def _ae_mse(self, w, m):
         z = ((w["ae"] - self.nz["amu"][m]) / self.nz["asd"][m]).astype(np.float32).T[None]       # 1 x 16 x 20
         rec = self.sess.run(None, {"x": z})[0]
+        self._recon = rec[0].T * self.nz["asd"][m] + self.nz["amu"][m]          # 20 x 16 in engineering units
         return float(np.mean((rec - z) ** 2))
 
     def tier1(self, w, m):
@@ -78,5 +79,12 @@ class StackedScorer:
         contrib = {n: float(coef[i] * (f[i] - self.cfg["meta_mu"][i])) for i, n in enumerate(names)}
         contrib["rule_flags(L1-L6)"] = float(sum(coef[8:14] * (f[8:14] - np.array(self.cfg["meta_mu"][8:14]))))
         cls = int(np.argmax(p[1:]) + 1) if p[0] < 0.9 else 0
+        from ml.features import NET_NAMES, PROC_NAMES
+        import xgboost as xgb
+        names = NET_NAMES + [n + "_z" for n in PROC_NAMES]
+        sh = self.xgb.predict(xgb.DMatrix(x), pred_contribs=True)[0][max(cls, 1)][:-1]
+        top = np.argsort(-np.abs(sh))[:6]
+        recon = {t: dict(actual=[round(float(v), 2) for v in w["ae"][:, i]], recon=[round(float(v), 2) for v in self._recon[:, i]]) for t, i in (("LIT101", 0), ("AIT201", 2), ("LIT601", 11))}
         return dict(mode=m, prob=prob, alarm=bool(alarm), s_if=s_if, s_ae=float(s_ae), p_xgb=float(1 - p[0]), contrib=contrib,
-                    attack_class=ATTACK_CLASSES[cls], logit=float(z))
+                    attack_class=ATTACK_CLASSES[cls], logit=float(z),
+                    shap=[[names[i], round(float(sh[i]), 3)] for i in top], recon=recon, classes=[round(float(v), 3) for v in p])

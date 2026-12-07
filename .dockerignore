@@ -6,4 +6,3 @@ app/frontend/dist
 **/__pycache__
 .pytest_cache
 docs
-eval/results

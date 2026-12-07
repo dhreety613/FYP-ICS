@@ -3,12 +3,19 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
   "dependencies": {
+    "echarts": "^6.1.0",
+    "lucide-react": "^1.88.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.7",
     "reactflow": "^11.11.4",
-    "uplot": "^1.6.31"
+    "uplot": "^1.6.31",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
