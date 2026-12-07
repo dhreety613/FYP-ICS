@@ -15,7 +15,7 @@ export default function AttackControl({ layer, onFired }: { layer: number; onFir
   const entry = cat?.attacks?.[key]; const [pv, setPv] = useParams(entry); const only = en.length === 1 && en[0] === layer;
   useEffect(() => { if (keys.length) setKey(keys[0]); }, [layer, cat]);
   useEffect(() => { if (entry) { setVariant(entry.variants.includes("naive") ? "naive" : entry.variants[0]); setTarget(entry.targets[0] || ""); } }, [key, cat]);
-  useEffect(() => { layersApi.set(layer === 8 ? [1, 2, 3, 4, 5, 6, 7, 8] : [layer]).catch(() => 0); return () => { layersApi.set([1, 2, 3, 4, 5, 6, 7, 8]).catch(() => 0); }; }, [layer]);
+  useEffect(() => { if (conn !== "live") return; layersApi.set(layer === 8 ? [1, 2, 3, 4, 5, 6, 7, 8] : [layer]).catch(() => 0); return () => { layersApi.set([1, 2, 3, 4, 5, 6, 7, 8]).catch(() => 0); }; }, [layer, conn === "live"]);
   const ro = conn !== "live"; if (!cat) return <div className="card">Loading catalog…</div>;
   const trigger = async () => {
     setErr(""); try {
