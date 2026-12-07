@@ -14,7 +14,7 @@ from ledger.chain import Ledger
 class Pipeline:
     def __init__(self, layers16, l7=None, ledger: Ledger | None = None):
         self.l16 = [copy.deepcopy(l) for l in layers16]; self.l7 = l7; self.l8 = L8Fusion(); self.ledger = ledger
-        self.recent: list = []
+        self.recent: list = []; self.enabled = set(range(1, 9))
 
     def reset(self):
         for l in self.l16: l.reset()
@@ -26,11 +26,12 @@ class Pipeline:
         for l in self.l16:
             alerts += l.on_tick(rec)
         for a in alerts: a.evidence["tick"] = rec.t
+        alerts = [a for a in alerts if a.layer in self.enabled]          # disabled layers are silenced (live ablation)
         if self.l7:
-            a7 = self.l7.on_tick(rec, alerts)
+            a7 = self.l7.on_tick(rec, alerts)                              # L7 only sees the rule flags of enabled layers
             for a in a7: a.evidence["tick"] = rec.t
-            alerts += a7
-        events = self.l8.ingest(alerts, float(rec.t))
+            if 7 in self.enabled: alerts += a7
+        events = self.l8.ingest(alerts, float(rec.t)) if 8 in self.enabled else []
         if self.ledger is not None:
             for tx in rec.txs:
                 if tx.fc in (6, 16): self.ledger.append("command", dict(src=tx.src_ip, reg=tx.register, val=tx.value_raw, fc=tx.fc, exc=tx.exception), ts=tx.ts)

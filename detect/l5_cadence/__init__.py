@@ -15,7 +15,7 @@ class L5Cadence(Layer):
         super().__init__(); self.k = k; self.prof = {}; self.reset()
 
     def reset(self):
-        super().reset(); self.last_poll = {}; self.frames = {}
+        super().reset(); self.last_poll = {}; self.frames = {}; self.last_off = None
 
     def fit(self, runs):
         per = defaultdict(lambda: dict(dts=[], woff=[]))
@@ -38,7 +38,7 @@ class L5Cadence(Layer):
         return self
 
     def on_tick(self, rec):
-        out = []
+        out = []; self.last_off = None
         for tx in rec.txs:
             key = (tx.src_ip, tx.frame)
             if key in self.frames and tx.fc != 3 and tx.ts - self.frames[key] > 0.01:
@@ -61,6 +61,7 @@ class L5Cadence(Layer):
                     out.append(self._emit(rec, tx.ts, "write_from_reader", Severity.MEDIUM, 0.75, None, tx.src_ip,
                         f"{tx.src_ip} never issued writes in training but now wrote a register.", mitre="T0855")); continue
                 off = tx.ts - lp if lp is not None else 99.0
+                self.last_off = float(min(off, 5.0))
                 m = 0.03 + self.k * pf["sj"] * 0.5
                 if not (pf["wlo"] - m <= off <= pf["whi"] + m):
                     out.append(self._emit(rec, tx.ts, "off_cadence_write", Severity.HIGH, 0.88, None, tx.src_ip,

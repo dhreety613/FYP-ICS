@@ -42,6 +42,10 @@ class StackedScorer:
 
     def reset(self): self.hist = []
 
+    def clone(self) -> "StackedScorer":
+        import copy
+        c = copy.copy(self); c.hist = []; return c          # models are read-only: shared; only k-of-n history is per session
+
     def tier0(self, w) -> int:
         return int(self.t0["km"].predict(((w["slow"] - self.t0["mu"]) / self.t0["sd"])[None])[0])
 

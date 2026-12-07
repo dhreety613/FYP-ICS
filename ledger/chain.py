@@ -27,7 +27,8 @@ class Entry:
 
 class FileAnchor:
     """Local witness (used when Firestore credentials are absent)."""
-    def __init__(self, path="ledger_anchors.jsonl"): self.path = Path(path)
+    def __init__(self, path="ledger_anchors.jsonl"):
+        self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
     def put(self, seq: int, head: str, ts: float):
         with open(self.path, "a") as f: f.write(json.dumps(dict(seq=seq, head=head, ts=ts)) + "\n")
     def all(self):
@@ -36,20 +37,24 @@ class FileAnchor:
 
 class FirestoreAnchor:
     """External witness in Firestore: collection ledger_anchors/{seq}. Needs GOOGLE_APPLICATION_CREDENTIALS."""
-    def __init__(self, project=None):
+    def __init__(self, project=None, label="default"):
+        self.label = label
         import firebase_admin
         from firebase_admin import firestore
         if not firebase_admin._apps: firebase_admin.initialize_app(options={"projectId": project} if project else None)
         self.db = firestore.client()
-    def put(self, seq, head, ts): self.db.collection("ledger_anchors").document(f"{seq:09d}").set(dict(seq=seq, head=head, ts=ts))
-    def all(self): return [d.to_dict() for d in self.db.collection("ledger_anchors").order_by("seq").stream()]
+    def _col(self): return self.db.collection("ledger_anchors").document(self.label).collection("heads")
+    def put(self, seq, head, ts): self._col().document(f"{seq:09d}").set(dict(seq=seq, head=head, ts=ts))
+    def all(self): return [d.to_dict() for d in self._col().order_by("seq").stream()]
 
 
-def default_anchor():
+def default_anchor(label: str = "default"):
+    """One anchor namespace per ledger (per browser session) so concurrent sessions/restarts never share witnesses."""
     if os.getenv("GOOGLE_APPLICATION_CREDENTIALS") and Path(os.environ["GOOGLE_APPLICATION_CREDENTIALS"]).exists():
-        try: return FirestoreAnchor(os.getenv("FIRESTORE_PROJECT"))
+        try: return FirestoreAnchor(os.getenv("FIRESTORE_PROJECT"), label)
         except Exception: pass
-    return FileAnchor(os.getenv("LEDGER_ANCHOR_FILE", "ledger_anchors.jsonl"))
+    import tempfile
+    return FileAnchor(Path(os.getenv("LEDGER_ANCHOR_DIR", tempfile.gettempdir())) / "ics_fyp_anchors" / f"{label}.jsonl")
 
 
 class Ledger:

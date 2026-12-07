@@ -1,0 +1,317 @@
+[
+ {
+  "layer": 1,
+  "attack": "rogue_host",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 1,
+  "attack": "spoof_hmi",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 1,
+  "attack": "spoof_hmi",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 2,
+  "attack": "malformed_frame",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 2,
+  "attack": "malformed_frame",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 2,
+  "attack": "illegal_fc",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 2,
+  "attack": "illegal_fc",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 2,
+  "attack": "replay",
+  "variant": "naive",
+  "detected": true,
+  "latency": 42
+ },
+ {
+  "layer": 2,
+  "attack": "replay",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 3,
+  "attack": "cmd_injection",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "cmd_injection",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 3,
+  "attack": "sensor_write",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "sensor_write",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "setpoint",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "setpoint",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 3,
+  "attack": "setpoint_rate",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "setpoint_rate",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 2
+ },
+ {
+  "layer": 3,
+  "attack": "recon",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 3,
+  "attack": "recon",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 4,
+  "attack": "dos",
+  "variant": "naive",
+  "detected": true,
+  "latency": 3
+ },
+ {
+  "layer": 4,
+  "attack": "dos_low",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 8
+ },
+ {
+  "layer": 4,
+  "attack": "recon",
+  "variant": "naive",
+  "detected": true,
+  "latency": 3
+ },
+ {
+  "layer": 4,
+  "attack": "recon",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 33
+ },
+ {
+  "layer": 5,
+  "attack": "replay",
+  "variant": "naive",
+  "detected": true,
+  "latency": 42
+ },
+ {
+  "layer": 5,
+  "attack": "replay",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 36
+ },
+ {
+  "layer": 5,
+  "attack": "off_cadence",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 6,
+  "attack": "stealth_bias",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 6,
+  "attack": "stealth_bias",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 1
+ },
+ {
+  "layer": 6,
+  "attack": "fdi",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 5
+ },
+ {
+  "layer": 6,
+  "attack": "fdi",
+  "variant": "naive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 6,
+  "attack": "mitm",
+  "variant": "naive",
+  "detected": true,
+  "latency": 3
+ },
+ {
+  "layer": 6,
+  "attack": "mitm",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 0
+ },
+ {
+  "layer": 7,
+  "attack": "stealth_hmi",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "stealth_hmi",
+  "variant": "naive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "fdi",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "fdi",
+  "variant": "naive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "mode_confusion",
+  "variant": "naive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "mode_confusion",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "cmd_injection",
+  "variant": "naive",
+  "detected": true,
+  "latency": 13
+ },
+ {
+  "layer": 7,
+  "attack": "cmd_injection",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ },
+ {
+  "layer": 7,
+  "attack": "stealth_bias",
+  "variant": "naive",
+  "detected": true,
+  "latency": 38
+ },
+ {
+  "layer": 7,
+  "attack": "stealth_bias",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 38
+ },
+ {
+  "layer": 7,
+  "attack": "mitm",
+  "variant": "naive",
+  "detected": true,
+  "latency": 8
+ },
+ {
+  "layer": 7,
+  "attack": "mitm",
+  "variant": "adaptive",
+  "detected": true,
+  "latency": 38
+ },
+ {
+  "layer": 8,
+  "attack": "campaign",
+  "variant": "adaptive",
+  "detected": false,
+  "latency": null
+ }
+]

@@ -9,9 +9,9 @@ export const MODE_NAME = ["normal", "high-demand", "low-demand", "backwash", "ma
 
 export const win = (n = 60) => hist.slice(-n);
 
-type Ser = { label: string; color?: string; dash?: boolean; fill?: string; width?: number };
+type Ser = { label: string; color?: string; dash?: boolean; fill?: string; width?: number; dots?: boolean };
 // Shared uPlot theme: dark panel, --panel-border grid, mono ticks, red translucent attack windows, dashed amber threshold.
-export function TS({ series, build, height = 170, yRange, attacks, modes, threshold, unit = "", stack = false }: { series: Ser[]; build: () => { x: number[]; ys: any[][]; fr: any[] }; height?: number; yRange?: [number, number]; attacks?: boolean; modes?: boolean; threshold?: number; unit?: string; stack?: boolean }) {
+export function TS({ series, build, height = 170, yRange, attacks, modes, threshold, deps = [] }: { series: Ser[]; build: () => { x: number[]; ys: any[][]; fr: any[] }; height?: number; yRange?: [number, number]; attacks?: boolean; modes?: boolean; threshold?: number; deps?: any[] }) {
   const el = useRef<HTMLDivElement>(null); const plot = useRef<uPlot | null>(null); const fr = useRef<any[]>([]);
   const tick = useStore((s) => s.tick);
   useEffect(() => {
@@ -36,14 +36,14 @@ export function TS({ series, build, height = 170, yRange, attacks, modes, thresh
     plot.current = new uPlot({
       width: el.current.clientWidth || 300, height, hooks, legend: { show: true, live: true }, cursor: { points: { show: false } },
       scales: { x: { time: false }, y: yRange ? { range: yRange } : {} },
-      series: [{ label: "t" }, ...series.map((s, i) => ({ label: s.label, stroke: s.color || PAL[i % PAL.length], width: s.width || 1.6, dash: s.dash ? [6, 4] : undefined, fill: s.fill, points: { show: false } }))],
+      series: [{ label: "t" }, ...series.map((s, i) => ({ label: s.label, stroke: s.color || PAL[i % PAL.length], width: s.dots ? 0 : s.width || 1.6, dash: s.dash ? [6, 4] : undefined, fill: s.fill, points: s.dots ? { show: true, size: 6, fill: s.color || PAL[i % PAL.length], stroke: s.color || PAL[i % PAL.length] } : { show: false } }))],
       axes: [{ stroke: "#8A99A8", font: "10px JetBrains Mono", grid: { stroke: "#33465A55", width: 1 }, ticks: { stroke: "#33465A" } }, { stroke: "#8A99A8", font: "10px JetBrains Mono", grid: { stroke: "#33465A55", width: 1 }, ticks: { stroke: "#33465A" }, size: 46 }],
     } as any, [[], ...series.map(() => [])] as any, el.current);
     const ro = new ResizeObserver(() => plot.current && el.current && plot.current.setSize({ width: el.current.clientWidth, height }));
     ro.observe(el.current);
     return () => { ro.disconnect(); plot.current?.destroy(); plot.current = null; };
   }, [series.map((s) => s.label).join("|"), height]);
-  useEffect(() => { if (!plot.current) return; const d = build(); fr.current = d.fr; plot.current.setData([d.x, ...d.ys] as any); }, [tick]);
+  useEffect(() => { if (!plot.current) return; const d = build(); fr.current = d.fr; plot.current.setData([d.x, ...d.ys] as any); }, [tick, ...deps]);
   return <div ref={el} />;
 }
 

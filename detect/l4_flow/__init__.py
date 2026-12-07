@@ -18,7 +18,7 @@ class L4Flow(Layer):
         self.base = {}; self.glob_rate = (1.0, 0.3); self.lat = (2.5, 0.5); self.reset()
 
     def reset(self):
-        super().reset(); self.buf = []; self.cus = defaultdict(float); self.ew = {}
+        super().reset(); self.buf = []; self.cus = defaultdict(float); self.ew = {}; self.stat = dict(cusum=0.0, h=self.h)
 
     @staticmethod
     def _windows(run):
@@ -80,6 +80,7 @@ class L4Flow(Layer):
             elif not b and ip in by and f["uniq"] >= 8:
                 out.append(self._emit(rec, ts, "register_scan", Severity.MEDIUM, 0.85, None, ip,
                     f"Unprofiled host {ip} touched {f['uniq']} distinct registers in {W}s: scanning.", mitre="T0846", uniq=f["uniq"]))
+        self.stat = dict(cusum=float(max(self.cus.values(), default=0.0)), h=self.h)
         allt = [tx for r in win for tx in r.txs]
         if allt:
             lat = float(np.mean([t.resp_latency_ms for t in allt]))

@@ -28,10 +28,12 @@ class Ctx:
 
 class Attack:
     name = "base"; mitre = ""
-    def __init__(self, variant: str, start: int, dur: int, rng: np.random.Generator):
+    def __init__(self, variant: str, start: int, dur: int, rng: np.random.Generator, params: dict | None = None):
         assert variant in ("naive", "adaptive")
         self.variant, self.start, self.dur, self.rng = variant, start, dur, rng
+        self.params, self.id = params or {}, None
         self.setup()
+    def tags(self) -> list: return [self.params["target"]] if self.params.get("target") else []
     def setup(self): ...
     def active(self, t): return self.start <= t < self.start + self.dur
     def gen(self, t: int, c: Ctx) -> list[Req]: return []
@@ -56,7 +58,7 @@ class Recon(Attack):
     def gen(self, t, c):
         a = c.ids["attacker"]
         if self.variant == "naive":
-            n = 40
+            n = int(self.params.get("rate", 40))
             base = (t - self.start) * n
             return [Req(i / n * 0.9 + 0.05, a, mb.read_req(0, UNIT, 25 + (base + i) % 200, 1), self.lab()) for i in range(n)]
         if (t - self.start) % 3: return []
@@ -66,7 +68,9 @@ class Recon(Attack):
 
 class CmdInjection(Attack):
     name, mitre = "cmd_injection", "T0855"
-    def setup(self): self.tag = ("P101", "MV101", "P301")[int(self.rng.integers(0, 3))]
+    def setup(self):
+        self.tag = self.params.get("target") or ("P101", "MV101", "P301")[int(self.rng.integers(0, 3))]
+    def tags(self): return [self.tag]
     def gen(self, t, c):
         k = t - self.start
         if self.variant == "naive":
@@ -80,6 +84,9 @@ class FDI(Attack):
     name, mitre = "fdi", "T0856"
     def setup(self):
         self.tag, self.mag = [("LIT101", -260.0), ("AIT201", 0.7), ("LIT601", -250.0)][int(self.rng.integers(0, 3))]
+        if self.params.get("target"): self.tag = self.params["target"]
+        if self.params.get("magnitude") is not None: self.mag = float(self.params["magnitude"])
+    def tags(self): return [self.tag]
     def sensor_bias(self, t):
         k = t - self.start
         if k < 0 or k >= self.dur: return {}
@@ -103,9 +110,9 @@ class DoS(Attack):
     name, mitre = "dos", "T0814"
     def gen(self, t, c):
         if self.variant == "naive":
-            n, a = 220, c.ids["attacker"]
+            n, a = int(self.params.get("rate", 220)), c.ids["attacker"]
         else:
-            n, a = 2, c.ids["scada"]                                # +2 req/s on the SCADA flow: under any static threshold
+            n, a = int(self.params.get("rate", 2)), c.ids["scada"]                                # +2 req/s on the SCADA flow: under any static threshold
         return [Req(0.02 + i * 0.95 / n, a, mb.read_req(0, UNIT, 0, N_REGS), self.lab()) for i in range(n)]
 
 
@@ -116,11 +123,16 @@ class Setpoint(Attack):
         if self.variant == "naive":
             if k % 4: return []
             a = c.ids["attacker"]
+            tg, mg = self.params.get("target"), self.params.get("magnitude")
+            if tg:
+                from sim.register_map import BY_TAG as _B
+                return [self._w(a, tg, int(round(float(mg if mg is not None else _B[tg].hi * 1.1) * _B[tg].scale)), 0.4)]
             return [self._w(a, "SP_PH", 600, 0.4), self._w(a, "SP_ORP", 430, 0.45)]
         if k % 3: return []
         h = c.ids["hmi"]; _bump(h, c)
         v = max(655, 720 - 3 * (k // 3))                              # 0.01 pH/s: under the rate limit, stays in band
         return [self._w(h, "SP_PH", v, self._phase(c))]
+    def tags(self): return [self.params.get("target")] if self.params.get("target") else ["SP_PH", "SP_ORP"]
 
 
 class StealthHMI(Attack):
@@ -184,4 +196,75 @@ class MITM(Attack):
 from sim.register_map import REGISTERS, Kind
 BY_TAG_SENSOR = [r.kind is Kind.SENSOR for r in sorted(REGISTERS, key=lambda r: r.addr)]
 
-ATTACKS = {c.name: c for c in (Recon, CmdInjection, FDI, Replay, DoS, Setpoint, StealthHMI, SpoofHMI, FCAbuse, MITM)}
+CORE_ATTACKS = {c.name: c for c in (Recon, CmdInjection, FDI, Replay, DoS, Setpoint, StealthHMI, SpoofHMI, FCAbuse, MITM)}
+
+
+# ---------------- extra attacks used by the interactive UI (never part of the evaluation dataset) ----------------
+class RogueHost(Attack):
+    name, mitre = "rogue_host", "T0846"
+    def gen(self, t, c):
+        r = max(1, int(self.params.get("rate", 1))); a = c.ids["attacker"]
+        return [Req(0.2 + i / r * 0.7, a, mb.read_req(0, UNIT, 0, N_REGS), self.lab()) for i in range(r)]
+
+
+class MalformedFrame(Attack):
+    name, mitre = "malformed_frame", "T0814"
+    def gen(self, t, c):
+        if (t - self.start) % 2: return []
+        who = c.ids["attacker"] if self.variant == "naive" else c.ids["hmi"]
+        return [Req(0.3, who, mb.read_req(0, UNIT, 0, N_REGS, length_override=3), self.lab())]
+
+
+class IllegalFC(Attack):
+    name, mitre = "illegal_fc", "T0816"
+    def gen(self, t, c):
+        if (t - self.start) % 3: return []
+        who = c.ids["attacker"] if self.variant == "naive" else c.ids["hmi"]
+        fr = mb.devid_req(0, UNIT) if int(self.params.get("fc", 8)) == 43 else mb.diag_req(0, UNIT, 1)
+        return [Req(0.4, who, fr, self.lab())]
+
+
+class SensorWrite(Attack):
+    name, mitre = "sensor_write", "T0856"
+    def setup(self): self.tag = self.params.get("target") or "LIT101"
+    def tags(self): return [self.tag]
+    def gen(self, t, c):
+        if (t - self.start) % 4: return []
+        who = c.ids["attacker"] if self.variant == "naive" else c.ids["hmi"]
+        raw = int(float(self.params.get("magnitude", BY_TAG[self.tag].lo)) * BY_TAG[self.tag].scale)
+        return [Req(0.45 if self.variant == "naive" else self._phase(c), who, mb.write_req(0, UNIT, BY_TAG[self.tag].addr, raw), self.lab())]
+
+
+class SetpointRate(Attack):
+    name, mitre = "setpoint_rate", "T0836"
+    def setup(self): self.tag = self.params.get("target") or "SP_PH"
+    def tags(self): return [self.tag]
+    def gen(self, t, c):
+        if (t - self.start) % 2: return []
+        r = BY_TAG[self.tag]; lo, hi = r.lo + 0.15 * (r.hi - r.lo), r.hi - 0.15 * (r.hi - r.lo)
+        v = hi if ((t - self.start) // 2) % 2 else lo                  # in band, but flipping every 2 s
+        who = c.ids["attacker"] if self.variant == "naive" else c.ids["hmi"]
+        return [self._w(who, self.tag, int(round(v * r.scale)), 0.5 if self.variant == "naive" else self._phase(c))]
+
+
+class ModeConfusion(Attack):
+    name, mitre = "mode_confusion", "T0858"
+    def tags(self): return ["MODE"]
+    def gen(self, t, c):
+        k = t - self.start
+        if k % 20: return []
+        who = c.ids["attacker"] if self.variant == "naive" else c.ids["hmi"]
+        return [self._w(who, "MODE", (4, 3, 1)[(k // 20) % 3], 0.5 if self.variant == "naive" else self._phase(c))]
+
+
+class StealthBias(FDI):
+    """In-band sensor bias: small, stays inside the safe band; a naive step or an adaptive ramp."""
+    name, mitre = "stealth_bias", "T0832"
+    def setup(self):
+        self.tag, self.mag = [("AIT201", 0.35), ("LIT101", -70.0), ("LIT601", -70.0)][int(self.rng.integers(0, 3))]
+        if self.params.get("target"): self.tag = self.params["target"]
+        if self.params.get("magnitude") is not None: self.mag = float(self.params["magnitude"])
+
+
+EXTRA_ATTACKS = {c.name: c for c in (RogueHost, MalformedFrame, IllegalFC, SensorWrite, SetpointRate, ModeConfusion, StealthBias)}
+ATTACKS = {**CORE_ATTACKS, **EXTRA_ATTACKS}

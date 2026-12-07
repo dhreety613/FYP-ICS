@@ -55,6 +55,7 @@ class TickRec:
     actuators: dict          # actuator states as seen by SCADA
     setpoints: dict
     truth: dict              # true noise-free sensor values (eval/visual only)
+    atks: list = field(default_factory=list)   # active attacks [(id, name, variant, tags)]  (eval/UI only)
     label: str = "normal"    # attack class or normal  (eval only)
     variant: str = ""
     mitre: str = ""
@@ -91,7 +92,8 @@ class Engine:
         self.mode_now = 0
         self.benign_writes: list[bytes] = []
         self.obs_hist: list[list[int]] = []
-        self.manual_attack_queue: list = []
+        self._next_id = 1
+        for a in self.attacks: a.id = self._alloc()
         self.cmd = {t: 0 for t in ACTS}
 
     # ---- hooks -------------------------------------------------------
@@ -102,11 +104,22 @@ class Engine:
         val = raw if r.kind is Kind.ACTUATOR else raw / r.scale
         self.plc.network_write(r.tag, val, now)
 
-    def inject(self, name: str, variant: str, dur: int = 90):
-        """Live injection (UI)."""
-        a = ATTACKS[name](variant, self.t + 1, dur, np.random.default_rng(self.seed * 7 + self.t))
-        self.attacks.append(a)
-        return a
+    def _alloc(self) -> int:
+        i = self._next_id; self._next_id += 1; return i
+
+    def inject(self, name: str, variant: str = "naive", dur: int = 90, delay: int = 0, params: dict | None = None) -> list:
+        """Live injection (UI). Returns [{id,name,variant,start,end,tags}]. 'campaign' = recon -> spoof -> FDI in sequence."""
+        start = self.t + 1 + int(delay); out = []
+        plan = [("recon", "naive", dur // 4), ("spoof_hmi", "adaptive", dur // 3), ("fdi", "adaptive", dur - dur // 4 - dur // 3)] if name == "campaign" else [(name, variant, dur)]
+        t0 = start
+        for n, v, d in plan:
+            a = ATTACKS[n](v, t0, max(10, d), np.random.default_rng(self.seed * 7 + t0 + len(self.attacks)), params if name != "campaign" else None)
+            a.id = self._alloc(); self.attacks.append(a); t0 += max(10, d)
+            out.append(dict(id=a.id, name=a.name, variant=v, start=a.start, end=a.start + a.dur, tags=a.tags()))
+        return out
+
+    def stop_attack(self, aid: int) -> bool:
+        n = len(self.attacks); self.attacks = [a for a in self.attacks if a.id != aid]; return len(self.attacks) < n
 
     def clear_attacks(self):
         self.attacks = []
@@ -168,6 +181,7 @@ class Engine:
                       setpoints=dict(self.plc.setpoints), truth=truth, obs_raw=observed_raw)
         if act:
             a = act[-1]; rec.label, rec.variant, rec.mitre = a.name, a.variant, a.mitre
+            rec.atks = [(x.id, x.name, x.variant, x.tags()) for x in act]
 
         # physics
         c = self.cmd
