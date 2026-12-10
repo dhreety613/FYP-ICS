@@ -17,7 +17,7 @@ export function LayerMetric({ n, frames, tag, height = 170, deps = [] }: { n: nu
     case 4: return <TS {...props} series={[{ label: "max CUSUM" }, { label: "limit h", dash: true, color: "#D9A441" }]} build={() => series(src(), (f) => [f.l4?.cusum ?? 0, f.l4?.h ?? 10])} />;
     case 5: return <TS {...props} series={[{ label: "write offset after poll (s)", dots: true }, { label: "learned min", dash: true, color: "#D9A441" }, { label: "learned max", dash: true, color: "#D9A441" }]} yRange={[0, 1]} build={() => series(src(), (f) => [f.l5?.off ?? null, f.l5?.lo ?? null, f.l5?.hi ?? null])} />;
     case 6: return <TS {...props} series={[{ label: "residual CUSUM" }, { label: "limit", dash: true, color: "#D9A441" }]} build={() => series(src(), (f) => [f.cusum ?? 0, f.cusum_limit ?? 0])} />;
-    case 7: return <TS {...props} modes threshold={l7?.thr ?? 0.5} series={[{ label: "calibrated p(attack)" }, { label: "IForest" }, { label: "AE mse× /10" }, { label: "XGB p" }]} yRange={[0, 1.05]}
+    case 7: return <TS {...props} modes threshold={l7?.thr ?? 0.5} series={[{ label: "calibrated p(attack)" }, { label: "IForest" }, { label: "AE mse× /10" }, { label: "RF p" }]} yRange={[0, 1.05]}
       build={() => { let a = 0, b = 0, c = 0; return series(src(), (f) => { if (f.l7) { a = f.l7.s_if; b = Math.min(1, f.l7.s_ae / 10); c = f.l7.p_xgb; } return [f.pr ?? 0, Math.min(1, a), b, c]; }); }} />;
     default: return <TS {...props} series={[{ label: "alerts into fusion /s" }, { label: "fused incidents opened", dots: true }]} build={() => series(src(), (f) => [(f.al || []).length, (f.incidents || []).some((e: any) => e.kind === "opened") ? 1 : null])} />;
   }
